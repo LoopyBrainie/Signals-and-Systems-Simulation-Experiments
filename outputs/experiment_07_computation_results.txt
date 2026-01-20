@@ -1,0 +1,87 @@
+======================================================================
+Experiment 7: State-Space Representation from Transfer Function
+Computational Results
+======================================================================
+
+----------------------------------------------------------------------
+Part 1: Transfer Function Model
+----------------------------------------------------------------------
+
+System function: H(s) = s / (s^2 + 3s + 2)
+
+Numerator coefficients: [0, 1, 0]
+  N(s) = 0s^2 + 1s + 0
+  N(s) = s
+
+Denominator coefficients: [1, 3, 2]
+  D(s) = 1s^2 + 3s + 2
+
+----------------------------------------------------------------------
+Part 2: Poles and Zeros
+----------------------------------------------------------------------
+
+Zeros: [0.]
+  Zero location: z = 0.0 (zero at origin)
+
+Poles: s^2 + 3s + 2 = 0
+  Roots: s1 = -2.0, s2 = -1.0
+  Factorization: (s + 1)(s + 2) = s^2 + 3s + 2
+
+----------------------------------------------------------------------
+Part 3: State-Space Representation (tf2ss)
+----------------------------------------------------------------------
+
+State equation matrices:
+
+A = 
+  [ -3.0000   -2.0000]
+  [ +1.0000   +0.0000]
+
+B = [ +1.0000,  +0.0000]^T
+
+C = [ +1.0000   +0.0000]
+
+D = [ +0.0000]
+
+State equations:
+  dx/dt = A*x + B*u
+  y     = C*x + D*u
+
+Verification (ss2tf):
+  Recovered numerator:  [0. 1. 0.]
+  Recovered denominator: [1. 3. 2.]
+
+----------------------------------------------------------------------
+Part 4: Matrix A Eigenvalues and Stability
+----------------------------------------------------------------------
+
+Characteristic equation: det(λI - A) = 0
+  det(λI - A) = λ^2 + 3λ + 2
+
+Eigenvalues of A:
+  λ1 = -2.0000
+  λ2 = -1.0000
+
+Poles vs Eigenvalues:
+  Poles of H(s): -2.0, -1.0
+  Eigenvalues of A: -2.0, -1.0
+  -> They are equal!
+
+Stability Analysis:
+  All poles have negative real parts: -2.0, -1.0
+  -> System is BIBO Stable
+
+======================================================================
+MATLAB-like Commands Used:
+======================================================================
+
+  tf(num, den)        - Create transfer function
+  tf2zpk(num, den)    - Convert to zeros, poles, gain
+  tf2ss(num, den)     - Convert to state-space
+  ss2tf(A, B, C, D)   - Convert state-space to TF
+  eig(A)              - Compute eigenvalues
+  roots(poly)         - Find polynomial roots
+
+======================================================================
+End of Results
+======================================================================
