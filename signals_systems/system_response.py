@@ -65,6 +65,27 @@ def zero_pole_plot(b: np.ndarray, a: np.ndarray, ax=None):
     return z, p
 
 
+def ss_to_tf(
+    A: np.ndarray,
+    B: np.ndarray,
+    C: np.ndarray,
+    D: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
+    """
+    Convert state-space representation to transfer function.
+
+    State-space form:
+        dx/dt = A*x + B*u
+        y     = C*x + D*u
+
+    Returns:
+        num: Numerator polynomial coefficients (2-D array, one row per output)
+        den: Denominator polynomial coefficients (1-D array)
+    """
+    num, den = sig.ss2tf(A, B, C, D)
+    return num, den
+
+
 def convolution(x: np.ndarray, h: np.ndarray) -> np.ndarray:
     """计算线性卷积"""
     return np.convolve(x, h, mode='full')

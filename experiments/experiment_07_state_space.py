@@ -11,6 +11,8 @@ from scipy.linalg import eig
 import sympy as sp
 from pathlib import Path
 
+from signals_systems.system_response import ss_to_tf
+
 
 def analyze_transfer_function():
     """
@@ -64,6 +66,25 @@ def transfer_function_to_ss(num, den):
     A, B, C, D = signal.tf2ss(num, den)
 
     return A, B, C, D
+
+
+def state_space_to_transfer_function(A, B, C, D):
+    """
+    Convert state-space model back to transfer function (inverse transform).
+
+    State-space form:
+        dx/dt = A*x + B*u
+        y     = C*x + D*u
+
+    Uses H(s) = C*(sI - A)^{-1}*B + D to recover the transfer function.
+
+    Returns:
+        num: Recovered numerator polynomial coefficients
+        den: Recovered denominator polynomial coefficients
+    """
+    num, den = ss_to_tf(A, B, C, D)
+
+    return num, den
 
 
 def compute_eigenvalues(A):
@@ -560,6 +581,116 @@ def plot_results(poles, eigenvalues, A):
     return fig
 
 
+def plot_transform_validation(num_orig, den_orig, num_recovered, den_recovered):
+    """
+    Plot validation figure comparing original transfer function with the
+    one recovered via the round-trip: TF → State-Space → TF.
+
+    Subplots:
+        1. Impulse response comparison
+        2. Step response comparison
+        3. Bode magnitude comparison
+        4. Coefficient error bar chart
+    """
+    fig = plt.figure(figsize=(14, 10))
+
+    # Build transfer function objects
+    sys_orig = signal.TransferFunction(num_orig, den_orig)
+    sys_recovered = signal.TransferFunction(num_recovered, den_recovered)
+
+    # --- 1. Impulse response ---
+    ax1 = fig.add_subplot(2, 2, 1)
+    t_imp, y_imp_orig = signal.impulse(sys_orig, T=np.linspace(0, 6, 500))
+    t_imp_r, y_imp_rec = signal.impulse(sys_recovered, T=np.linspace(0, 6, 500))
+
+    ax1.plot(t_imp, y_imp_orig, 'b-', linewidth=2, label='Original TF')
+    ax1.plot(t_imp_r, y_imp_rec, 'r--', linewidth=2, label='Recovered TF')
+    ax1.set_xlabel('Time (s)', fontsize=11)
+    ax1.set_ylabel('h(t)', fontsize=11)
+    ax1.set_title('Impulse Response Comparison', fontsize=12)
+    ax1.legend(fontsize=10)
+    ax1.grid(True, alpha=0.3)
+    ax1.axhline(y=0, color='k', linewidth=0.5)
+
+    # --- 2. Step response ---
+    ax2 = fig.add_subplot(2, 2, 2)
+    t_step, y_step_orig = signal.step(sys_orig, T=np.linspace(0, 6, 500))
+    t_step_r, y_step_rec = signal.step(sys_recovered, T=np.linspace(0, 6, 500))
+
+    ax2.plot(t_step, y_step_orig, 'b-', linewidth=2, label='Original TF')
+    ax2.plot(t_step_r, y_step_rec, 'r--', linewidth=2, label='Recovered TF')
+    ax2.set_xlabel('Time (s)', fontsize=11)
+    ax2.set_ylabel('s(t)', fontsize=11)
+    ax2.set_title('Step Response Comparison', fontsize=12)
+    ax2.legend(fontsize=10)
+    ax2.grid(True, alpha=0.3)
+    ax2.axhline(y=0, color='k', linewidth=0.5)
+
+    # --- 3. Bode magnitude ---
+    ax3 = fig.add_subplot(2, 2, 3)
+    w = np.logspace(-2, 2, 500)
+    _, mag_orig, _ = signal.bode(sys_orig, w)
+    _, mag_rec, _ = signal.bode(sys_recovered, w)
+
+    ax3.semilogx(w, mag_orig, 'b-', linewidth=2, label='Original TF')
+    ax3.semilogx(w, mag_rec, 'r--', linewidth=2, label='Recovered TF')
+    ax3.set_xlabel(r'Frequency (rad/s)', fontsize=11)
+    ax3.set_ylabel('Magnitude (dB)', fontsize=11)
+    ax3.set_title('Bode Magnitude Comparison', fontsize=12)
+    ax3.legend(fontsize=10)
+    ax3.grid(True, alpha=0.3, which='both')
+
+    # --- 4. Coefficient error ---
+    ax4 = fig.add_subplot(2, 2, 4)
+
+    # Pad to equal length for comparison
+    max_num_len = max(len(num_orig), len(num_recovered))
+    num_o = np.pad(num_orig, (max_num_len - len(num_orig), 0))
+    num_r = np.pad(num_recovered, (max_num_len - len(num_recovered), 0))
+    num_err = np.abs(num_o - num_r)
+
+    max_den_len = max(len(den_orig), len(den_recovered))
+    den_o = np.pad(den_orig, (max_den_len - len(den_orig), 0))
+    den_r = np.pad(den_recovered, (max_den_len - len(den_recovered), 0))
+    den_err = np.abs(den_o - den_r)
+
+    labels = [f'n[{i}]' for i in range(len(num_err))] + \
+             [f'd[{i}]' for i in range(len(den_err))]
+    errors = np.concatenate([num_err, den_err])
+    colors = ['steelblue'] * len(num_err) + ['coral'] * len(den_err)
+
+    bars = ax4.bar(range(len(errors)), errors, color=colors, alpha=0.8,
+                   edgecolor='black', linewidth=0.8)
+    ax4.set_xticks(range(len(errors)))
+    ax4.set_xticklabels(labels, fontsize=9)
+    ax4.set_xlabel('Coefficient Index', fontsize=11)
+    ax4.set_ylabel('Absolute Error', fontsize=11)
+    ax4.set_title('Coefficient Round-Trip Error (TF→SS→TF)', fontsize=12)
+    ax4.grid(True, alpha=0.3, axis='y')
+
+    # Annotate max error
+    max_err = np.max(errors)
+    ax4.text(0.98, 0.95,
+             f'Max error: {max_err:.2e}',
+             transform=ax4.transAxes, fontsize=10, ha='right', va='top',
+             bbox=dict(boxstyle='round', facecolor='lightgreen', alpha=0.9))
+
+    # Custom legend for bar colors
+    from matplotlib.patches import Patch
+    ax4.legend(handles=[Patch(facecolor='steelblue', label='Numerator'),
+                        Patch(facecolor='coral', label='Denominator')],
+               fontsize=10)
+
+    fig.suptitle(
+        r'Validation: Forward (TF$\rightarrow$SS) and Inverse (SS$\rightarrow$TF) Transform Equivalence'
+        '\n'
+        r'$H(s) = \frac{s}{s^2 + 3s + 2}$',
+        fontsize=13, fontweight='bold', y=0.99)
+    plt.tight_layout(rect=(0, 0, 1, 0.93))
+
+    return fig
+
+
 def run_all():
     """Run all parts of Experiment 7"""
     output_dir = Path(__file__).parent.parent / "outputs"
@@ -575,23 +706,40 @@ def run_all():
     # 2. Compute poles and zeros
     zeros, poles, poles_direct, gain = compute_poles_and_zeros(num, den)
 
-    # 3. Convert to state-space
+    # 3. Convert to state-space (forward transform)
     A, B, C, D = transfer_function_to_ss(num, den)
 
-    # 4. Compute eigenvalues of matrix A
+    # 4. Convert state-space back to transfer function (inverse transform)
+    num_recovered, den_recovered = state_space_to_transfer_function(A, B, C, D)
+
+    # 5. Compute eigenvalues of matrix A
     eigenvalues, eigenvectors = compute_eigenvalues(A)
 
-    # 5. MATLAB-like numerical verification
+    # 6. MATLAB-like numerical verification
     numerical_verification()
 
-    # 6. Symbolic computation (SymPy)
+    # 7. Symbolic computation (SymPy)
     symbolic_computation()
 
-    # 7. Print results summary
+    # 8. Print results summary
     num_ss, den_ss = print_results(num, den, zeros, poles, poles_direct,
                                    A, B, C, D, eigenvalues)
 
-    # 8. Save results to text file
+    # 9. Print inverse transform results
+    print("\n" + "=" * 70)
+    print("Part 5: Inverse Transform (State-Space → Transfer Function)")
+    print("=" * 70)
+    print(f"\nRecovered numerator:   {num_recovered[0]}")
+    print(f"Recovered denominator: {den_recovered}")
+    print(f"\nOriginal  numerator:   {num}")
+    print(f"Original  denominator: {den}")
+    coeff_match = (
+        np.allclose(np.array(num), num_recovered[0]) and
+        np.allclose(np.array(den), den_recovered)
+    )
+    print(f"\nCoefficients match: {coeff_match}")
+
+    # 10. Save results to text file
     print("\n" + "=" * 70)
     print("Saving computation results to file...")
     print("=" * 70)
@@ -599,7 +747,7 @@ def run_all():
                                     A, B, C, D, eigenvalues, num_ss, den_ss)
     print(f"Text file saved: {txt_file}")
 
-    # 9. Generate plots
+    # 11. Generate plots
     print("\n" + "=" * 70)
     print("Generating plots...")
     print("=" * 70)
@@ -609,6 +757,16 @@ def run_all():
     fig.savefig(output_path, dpi=150, bbox_inches='tight', facecolor='white')
     print(f"Figure saved: {output_path}")
     plt.close(fig)
+
+    # 12. Generate validation figure
+    fig_val = plot_transform_validation(
+        np.array(num, dtype=float), np.array(den, dtype=float),
+        num_recovered[0], den_recovered
+    )
+    val_path = output_dir / "experiment_07_transform_validation.png"
+    fig_val.savefig(val_path, dpi=150, bbox_inches='tight', facecolor='white')
+    print(f"Validation figure saved: {val_path}")
+    plt.close(fig_val)
 
     print("\n" + "=" * 70)
     print("Conclusions:")

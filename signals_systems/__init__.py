@@ -29,6 +29,7 @@ from .system_response import (
     step_response,
     system_frequency_response,
     zero_pole_plot,
+    ss_to_tf,
     convolution,
     circular_convolution
 )
@@ -54,7 +55,7 @@ __all__ = [
 
     # System response
     'lti_system_response', 'impulse_response', 'step_response',
-    'system_frequency_response', 'zero_pole_plot',
+    'system_frequency_response', 'zero_pole_plot', 'ss_to_tf',
     'convolution', 'circular_convolution',
 
     # Plot utilities
